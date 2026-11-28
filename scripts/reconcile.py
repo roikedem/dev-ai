@@ -310,6 +310,25 @@ def check_project(proj):
         # repos (front) instead requeue so the pipeline finishes its own review.
         manual_review = bool(pr) and pr[0] == "OPEN" and not repo_auto_merge(cfg, pr[2])
 
+        # Requeueing already failed to move it: two reconcile re-runs of this key
+        # finished in the last 12h and Jira still isn't in Review. A third run
+        # only re-reads the context and exits "nothing to do" (SNP-54,
+        # 28.11.2026: Roi reassigned a merged, `unproven` ticket to ask a
+        # question; the agent answered and left it In Progress; requeued every
+        # 30-60 min). Flag it for the Team Manager instead.
+        spins = psql(
+            "SELECT count(*) FROM tasks "
+            f"WHERE project_dir='{pdir}' AND task_key='{key}' AND status='done' "
+            f"AND dedup_key LIKE 'reconcile:{key}:%' "
+            "AND queued_at > now() - interval '12 hours'"
+        )
+        if spins and spins[0] and int(spins[0][0]) >= 2:
+            findings.append(("FLAG", name,
+                f"{key}: queue 'done' but Jira still '{jstatus}' ({pr_desc}) after "
+                f"{spins[0][0]} reconcile re-runs in 12h — NOT requeued again; the agent "
+                f"has nothing to do. Hand the ticket back (Review + assignee) or fix its state."))
+            continue
+
         # Already-reviewed open PR: the pipeline has finished its part, so
         # requeueing cannot help — the blocker is the merge, not the build.
         # Without this guard the dedup key (which carries a fresh timestamp)

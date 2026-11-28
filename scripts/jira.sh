@@ -21,7 +21,7 @@
 
 set -euo pipefail
 
-CMD="${1:?Usage: jira.sh <get|raw|transition|comment|attach|jql> ...}"
+CMD="${1:?Usage: jira.sh <get|raw|transition|comment|attach|assign|label|jql> ...}"
 
 TOKEN_FILE="$HOME/.config/atlassian-api-token"
 [ -f "$TOKEN_FILE" ] || { echo "jira.sh: missing $TOKEN_FILE" >&2; exit 1; }
@@ -124,6 +124,20 @@ for l in json.load(sys.stdin): print(l.get("object",{}).get("url"))'
     curl -sf "${AUTH[@]}" -X POST -H "X-Atlassian-Token: no-check" \
       -F "file=@$FILE" "$BASE/issue/$KEY/attachments" >/dev/null
     echo "jira.sh: attached $(basename "$FILE") to $KEY"
+    ;;
+
+  assign)
+    # Hand a ticket to a person: `roi`, or the author of a comment (comment id).
+    KEY="${2:?Usage: jira.sh assign <KEY> roi|<COMMENT_ID>}"; WHO="${3:?roi|<COMMENT_ID>}"
+    if [ "$WHO" = "roi" ]; then
+      ACC="557058:9d9d1c56-8b3e-473c-953f-546715de7f0f"
+    else
+      ACC=$(api GET "/issue/$KEY/comment/$WHO" | python3 -c 'import json,sys; print(json.load(sys.stdin)["author"]["accountId"])')
+    fi
+    [ -n "$ACC" ] || { echo "jira.sh: could not resolve assignee '$WHO'" >&2; exit 1; }
+    api PUT "/issue/$KEY/assignee" -H "Content-Type: application/json" \
+      -d "{\"accountId\":\"$ACC\"}" >/dev/null
+    echo "jira.sh: $KEY assigned to $WHO"
     ;;
 
   label)

@@ -54,6 +54,7 @@ Before doing anything else, read `$TASK_CONTEXT_FILE` if it exists.
 Then route based on `$TASK_TYPE`:
 - `jira_issue` — go to **step 0** (start of issue workflow)
 - `jira_comment` — new comment on `$TASK_KEY`; read the issue and respond/resume work from the appropriate step. **If `$TASK_COMMENT_AUTHOR` is `Reviewer`, go to "Reviewer rejection" below.**
+  - **A question that needs no code change** (the PR is merged or nothing has to be built): answer it on Jira, then hand the ticket back — `jira.sh transition $TASK_KEY Review` and `jira.sh assign $TASK_KEY $TASK_COMMENT_ID` (assigns it to the comment's author). Never leave it In Progress and assigned to you with nothing to do: reconcile sees "queue done, Jira In Progress" and re-runs you every 30 min (SNP-54, 28.11.2026).
 
 ### Reviewer rejection
 
