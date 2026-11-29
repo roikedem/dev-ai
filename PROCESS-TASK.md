@@ -485,12 +485,13 @@ A PR is auto-merge-eligible two ways: **(a)** the repo has `auto_merge_when_gree
 3. **Decide and signal with a label** (the pipeline authors its own PRs, so a GitHub "Approve" review is not possible — GitHub forbids approving your own PR; the label is the approval signal):
    - **Clean** (no findings, checks green):
      ```bash
-     gh pr edit "$TASK_PR_NUMBER" --repo {repo} --add-label "reviewed-ok"
+     gh api -X POST "repos/{repo}/issues/$TASK_PR_NUMBER/labels" -f 'labels[]=reviewed-ok' --jq '[.[].name]'
      ```
+     Use the REST call above, never `gh pr edit --add-label`: gh 2.46 fails it with a "Projects (classic) is being deprecated" GraphQL error and sets no label (SNP-62, 29.11.2026). The command prints the PR's labels; `reviewed-ok` must be in that output before you say the PR is labelled.
      The poller merges it on the next cycle once eligible (Vercel green for a CI-gated repo; immediately for a `no_ci` repo).
    - **Findings found:** do **not** add the label. Either fix them yourself (PR Review → C, then re-review) or, for a risky/uncertain change, raise the block:
      ```bash
-     gh pr edit "$TASK_PR_NUMBER" --repo {repo} --add-label "danger"
+     gh api -X POST "repos/{repo}/issues/$TASK_PR_NUMBER/labels" -f 'labels[]=danger' --jq '[.[].name]'
      ```
      and escalate to Roi. `danger` blocks auto-merge even if `reviewed-ok` is also present.
    - If you later push a fix to a PR that addresses your own findings, re-review before re-adding `reviewed-ok`.

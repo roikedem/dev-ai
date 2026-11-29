@@ -352,7 +352,9 @@ poll_repo() {
                     SIB_OPEN=$(( SIB_OPEN + ${n_open:-0} ))
                 done
                 if [ "$SIB_OPEN" -eq 0 ]; then
-                    gh pr edit "$PR_NUM" --repo "$REPO" --add-label "reviewed-ok" --remove-label "reviewed-pending-sibling" >/dev/null 2>&1
+                    # REST, not `gh pr edit`: gh 2.46 fails pr edit on the classic-Projects GraphQL deprecation (29.11.2026)
+                    gh api -X POST "repos/$REPO/issues/$PR_NUM/labels" -f 'labels[]=reviewed-ok' >/dev/null 2>&1
+                    gh api -X DELETE "repos/$REPO/issues/$PR_NUM/labels/reviewed-pending-sibling" >/dev/null 2>&1
                     APPROVED_LABEL=1
                     log "sibling released $REPO PR #$PR_NUM ($JIRA_KEY): no open sibling PR → promoted reviewed-pending-sibling to reviewed-ok"
                 fi
