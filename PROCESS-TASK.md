@@ -192,7 +192,7 @@ Step 4 — solving
 
 ## 3b. If the Issue Cannot Be Solved
 
-**"Take from Figma" is not a blocker — read the file first** (SNP-56, 28.11: blocked on "no Figma access" while the token was on the box). If a ticket points at Figma, look for `figma_token` in `~/projects/team/secrets/<project>.json` (ssnnaapp: file key `uZAXXAUPwrGV01xXKtk326`). Never print or commit the token.
+**"Take from Figma" is not a blocker — read the file first** (SNP-56, 28.11: blocked on "no Figma access" while the token was on the box). If a ticket points at Figma, look for `figma_token` in `~/projects/team/secrets/<project>.json` (ssnnaapp: file key `330oqUVwYLgzX7bGqB1wOJ`, https://www.figma.com/design/330oqUVwYLgzX7bGqB1wOJ/ssnnaapp-UX — the current design since 6.12; the old key uZAXXAUPwrGV01xXKtk326 holds an outdated copy, never read it). Never print or commit the token.
 - List frames: `curl -H "X-Figma-Token: $T" "https://api.figma.com/v1/files/<key>?depth=2"` — match the frame by name when the ticket names no node.
 - Read a frame (layout, text styles, colors, prototype transitions): `.../v1/files/<key>/nodes?ids=<id>`.
 - PNG export (`/v1/images/<key>?ids=<id>&format=png&scale=2`) is rate-limited on this seat: one call with all ids, no retries in a loop.
