@@ -346,10 +346,20 @@ poll_repo() {
                 local SIB_OPEN=0
                 for sib_repo in $(jq -r '.repos[].github' "$CONFIG"); do
                     [ "$sib_repo" = "$REPO" ] && continue
-                    local n_open
-                    n_open=$(gh api "repos/$sib_repo/pulls?state=open&per_page=50" 2>/dev/null \
-                        | jq --arg k "$JIRA_KEY" '[ .[] | select((.head.ref // "") | ascii_upcase | startswith($k + "-") or . == $k) ] | length' 2>/dev/null)
-                    SIB_OPEN=$(( SIB_OPEN + ${n_open:-0} ))
+                    local n_open sib_json
+                    # Fail CLOSED: a failed or unparsable read counts as "sibling still open".
+                    # 6.12.2026: a failed read counted as 0 and released knesset-front #264
+                    # while its backend half (knesset-data #108) was still open.
+                    if ! sib_json=$(gh api "repos/$sib_repo/pulls?state=open&per_page=50" 2>/dev/null); then
+                        log "sibling check: could not read $sib_repo — keeping $REPO PR #$PR_NUM on hold"
+                        SIB_OPEN=$(( SIB_OPEN + 1 )); continue
+                    fi
+                    n_open=$(echo "$sib_json" | jq --arg k "$JIRA_KEY" 'if type != "array" then error("not a list") else [ .[] | select((.head.ref // "") | ascii_upcase | startswith($k + "-") or . == $k) ] | length end' 2>/dev/null)
+                    if ! [[ "$n_open" =~ ^[0-9]+$ ]]; then
+                        log "sibling check: bad answer from $sib_repo — keeping $REPO PR #$PR_NUM on hold"
+                        SIB_OPEN=$(( SIB_OPEN + 1 )); continue
+                    fi
+                    SIB_OPEN=$(( SIB_OPEN + n_open ))
                 done
                 if [ "$SIB_OPEN" -eq 0 ]; then
                     # REST, not `gh pr edit`: gh 2.46 fails pr edit on the classic-Projects GraphQL deprecation (29.11.2026)
