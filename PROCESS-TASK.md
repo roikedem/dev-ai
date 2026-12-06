@@ -196,6 +196,7 @@ Step 4 — solving
 - List frames: `curl -H "X-Figma-Token: $T" "https://api.figma.com/v1/files/<key>?depth=2"` — match the frame by name when the ticket names no node.
 - Read a frame (layout, text styles, colors, prototype transitions): `.../v1/files/<key>/nodes?ids=<id>`.
 - PNG export (`/v1/images/<key>?ids=<id>&format=png&scale=2`) is rate-limited on this seat: one call with all ids, no retries in a loop.
+- If the file's numbers contradict a Figma screenshot Roi posted on the ticket (SNP-83, 6.12: file had cards 340x174, his screenshot 340x140), the file key is stale or he is looking at another file. Do not wait out a rate limit and do not guess: measure what you can from his screenshot's pixels, state it as measured, and ask him once for the link to the file the screenshot came from.
 - Block only for what the REST API cannot give (keyframe timelines, video), and say exactly which frame and node you read.
 
 If you are blocked — missing context, requires a decision, or beyond current scope:
