@@ -126,6 +126,15 @@ export TASK_CONTEXT_DIRECTORY="$HOME/dev-context/$TASK_KEY"
 export TASK_CONTEXT_FILE="$TASK_CONTEXT_DIRECTORY/context.txt"
 
 
+# A human reply on a ticket is the new activity that ends a block. Drop the
+# `blocked` label here rather than trusting the agent to (SNP-83, 7.12: the agent
+# resumed on Roi's answer, opened the PR, and left the label — the watchdog then
+# reported a ticket that was being worked on). If the reply does not unblock it,
+# the agent labels it again per PROCESS-TASK.
+if [ "$TASK_TYPE" = "jira_comment" ] && [ -n "$TASK_KEY" ]; then
+    bash "$DEV_AI_ROOT/scripts/jira.sh" label "$TASK_KEY" remove blocked >/dev/null 2>&1 || true
+fi
+
 mkdir -p "$TASK_CONTEXT_DIRECTORY"
 
 GH_USER=$(GH_TOKEN="$GH_TOKEN" gh api user --jq .login 2>/dev/null || echo "unknown")
