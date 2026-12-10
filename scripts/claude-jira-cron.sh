@@ -171,6 +171,11 @@ IDLE=0
 # Roi's name. Forcing strict config makes it unavailable — the agent must use
 # jira.sh (its own token, "Claude Code Roi's Agent") for all Jira writes.
 RUN_ID="$$-$(date +%s)"
+# Cap the Node heap of everything the run starts. 10.12: with no NODE_OPTIONS,
+# `next dev` gives its server half the box's RAM (--max-old-space-size=3584 on
+# 7 GB); SNP-94's dev server reached 2.8 GB, swap filled and cron stalled
+# 16:54-17:27. With a cap set, next dev restarts its server near the limit.
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=${DEV_AI_NODE_HEAP_MB:-1536}"
 DEV_AI_RUN_ID="$RUN_ID" "$CLAUDE" --model sonnet --dangerously-skip-permissions --output-format json \
     --strict-mcp-config \
     --mcp-config "$DEV_AI_ROOT/config/playwright-mcp.json" \
