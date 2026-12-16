@@ -51,10 +51,19 @@ db_alert() {
 # Note the flag is a FILE, not a variable: psql calls sit inside pipelines and
 # therefore run in subshells, where a variable assignment would be discarded.
 psql() {
-    local err rc
+    local err rc attempt
     err=$(mktemp /tmp/queue-err-XXXXXX)
-    command psql "$@" 2>"$err"
-    rc=$?
+    # The Supabase pooler drops roughly 1 in 12 TLS handshakes when the six
+    # projects connect in the same second ("SSL error: unexpected eof while
+    # reading", 16.12.2026) — each one failed a whole cron tick. A connection
+    # that never opened ran no SQL, so retrying it is safe; a SQL error (rc 1/3)
+    # or a connection lost mid-statement is NOT retried.
+    for attempt in 1 2 3; do
+        command psql "$@" 2>"$err"
+        rc=$?
+        [ $rc -eq 2 ] && grep -q 'connection to server .* failed' "$err" || break
+        [ $attempt -lt 3 ] && sleep $((attempt * 2))
+    done
     if [ $rc -ne 0 ]; then
         echo "$rc" > "$FAIL_FLAG"
         db_alert "$(tr -d '\n' < "$err" | head -c 300)"
