@@ -242,7 +242,16 @@ def psql(query):
         raise QueueDBError(f"missing connection params: {NEON}")
     # source connection params then run psql
     cmd = f'set -a; . "{NEON}"; set +a; psql -t -A -F "|" -c "{query}"'
-    r = sh(cmd)
+    # The Supabase pooler drops ~1 in 12 TLS handshakes ("SSL error: unexpected
+    # eof while reading", 16.12.2026). A connection that never opened ran no
+    # SQL, so retrying it is safe (same rule as queue.sh); a SQL error is not
+    # retried, and a DB that stays down still aborts the run below.
+    for attempt in (1, 2, 3):
+        r = sh(cmd)
+        if not (r.returncode == 2 and re.search(r"connection to server .* failed", r.stderr or "")):
+            break
+        if attempt < 3:
+            time.sleep(attempt * 2)
     if r.returncode != 0:
         # Previously this returned [] — so a total outage produced zero rows,
         # zero findings, and a cheerful "clean". Reconcile was blind and said so
