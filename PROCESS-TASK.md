@@ -201,6 +201,8 @@ Step 4 — solving
 - If the file's numbers contradict a Figma screenshot Roi posted on the ticket (SNP-83, 6.12: file had cards 340x174, his screenshot 340x140), the file key is stale or he is looking at another file. Do not wait out a rate limit and do not guess: measure what you can from his screenshot's pixels, state it as measured, and ask him once for the link to the file the screenshot came from.
 - Block only for what the REST API cannot give (keyframe timelines, video), and say exactly which frame and node you read.
 
+**Before blocking with "the data he sees is not in my copy":** when Roi reports a value on a record (a link, a name, a number) and you do not find it in the field the ticket names, search for it in every other field of that record and of the records and paragraphs it references, before asking for a dump. PAN-341, 17.12: Roi reported a Manuscript link missing from the picker; the agent checked only `field_coll_resource`, found nothing and asked twice for a DB dump, while the link was in the same node's Catalogue paragraph (`field_coll_catalog`). When the value is in another field, the ticket's facts are incomplete: say so in a comment and build for where the data really is.
+
 If you are blocked — missing context, requires a decision, or beyond current scope:
 
 1. Post **one** comment on the Jira issue explaining what is blocking you and what is needed. @mention the user: `{jira_user_mention}`. Do not post this comment again in future sessions.
