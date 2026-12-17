@@ -7,7 +7,7 @@
 # every session reads/writes Jira the same way instead of improvising curl.
 #
 # Usage:
-#   jira.sh get        <KEY>                 — print issue summary/status/description/comments
+#   jira.sh get        <KEY>                 — print issue summary/status/description/comments; downloads attachments and prints their local paths
 #   jira.sh raw        <KEY>                 — dump the raw issue JSON (fields=*all)
 #   jira.sh transition <KEY> <STATUS_NAME>   — move issue to the named status (e.g. "In Progress", "Review", "Done")
 #   jira.sh comment    <KEY> <TEXT>          — add a comment (wiki/markdown markup rendered as ADF; "@Roi" becomes a real mention)
@@ -38,8 +38,12 @@ api() {  # method path [curl-args...]
 case "$CMD" in
   get)
     KEY="${2:?Usage: jira.sh get <KEY>}"
-    api GET "/issue/$KEY?fields=summary,status,description,comment,assignee" \
-      | python3 -c '
+    # Attachments are downloaded and listed: a ticket whose whole content is a
+    # screenshot was invisible to the agent, which then blocked asking for one
+    # (PAN-340, 17.12.2026).
+    ATT_DIR="${JIRA_ATTACH_DIR:-${TASK_CONTEXT_DIRECTORY:-/tmp/jira-attachments}/$KEY-attachments}"
+    api GET "/issue/$KEY?fields=summary,status,description,comment,assignee,attachment" \
+      | ATT_DIR="$ATT_DIR" JIRA_AUTH="$EMAIL:$TOKEN" python3 -c '
 import json,sys
 def text(node):
     # flatten an ADF node tree to plain text
@@ -48,6 +52,8 @@ def text(node):
     out=[]
     if isinstance(node,dict):
         if node.get("type")=="text": out.append(node.get("text",""))
+        if node.get("type")=="media":
+            out.append("\n[attached image: %s — see Attachments below]\n" % (node.get("attrs",{}).get("alt") or "unnamed"))
         if node.get("type") in ("hardBreak","paragraph"): out.append("\n")
         for c in node.get("content",[]) or []: out.append(text(c))
     elif isinstance(node,list):
@@ -65,6 +71,18 @@ print("\n--- Comments (%d) ---"%c.get("total",0))
 for cm in c.get("comments",[]):
     print("["+cm["author"]["displayName"]+" @ "+cm["created"]+" id="+cm["id"]+"]")
     print(text(cm.get("body")).strip()); print()
+import os,subprocess
+atts=f.get("attachment") or []
+print("--- Attachments (%d) ---"%len(atts))
+if atts:
+    d=os.environ["ATT_DIR"]; os.makedirs(d,exist_ok=True)
+    for a in atts:
+        dest=os.path.join(d,a["id"]+"-"+os.path.basename(a["filename"]))
+        if not os.path.exists(dest):
+            r=subprocess.run(["curl","-sfL","-u",os.environ["JIRA_AUTH"],"-o",dest,a["content"]])
+            if r.returncode!=0: dest="DOWNLOAD FAILED: "+a["content"]
+        print("["+a["author"]["displayName"]+" @ "+a["created"]+"] "+a["filename"]+" -> "+dest)
+    print("Open every image above with the Read tool before acting — the screenshot is part of the ticket.")
 '
     ;;
 

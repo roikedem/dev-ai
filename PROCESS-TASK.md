@@ -117,6 +117,8 @@ If the issue involves any of the following, **backup the database before startin
 
 **Command:** `jira.sh get <KEY>`
 
+- `get` downloads the ticket's attachments and prints their local paths under `--- Attachments ---`. **Open every image with the Read tool before doing anything else** — a ticket is often one screenshot plus one line, and the screenshot is the spec. Never block asking for a screenshot that is already attached (PAN-340, 17.12.2026).
+
 ### Choosing which repo(s) to solve in
 
 Decide the target repo from the issue **before** branching:
