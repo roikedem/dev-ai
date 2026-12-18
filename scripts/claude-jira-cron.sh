@@ -145,8 +145,10 @@ log "starting claude — task: $TASK_TYPE ${TASK_KEY}${TASK_PR_NUMBER} — gh us
 # (knesset-events mysqld alone held 1.2 GB) ended in OOM kills of cron and
 # 10-minute dispatcher stalls. When memory + swap headroom is short, stop the
 # DDEV projects this run does not belong to; `ddev start` brings one back.
+# 18.12: 3000 never fired — a run began at ~3000 MB (swap full, 3 GB available)
+# and next build + two Chromes froze the box 09:20-09:30. Raised to 4000.
 HEADROOM_MB=$(awk '/^MemAvailable:|^SwapFree:/ {s+=$2} END {print int(s/1024)}' /proc/meminfo)
-if [ "${HEADROOM_MB:-9999}" -lt "${DEV_AI_MIN_HEADROOM_MB:-3000}" ] && command -v ddev >/dev/null; then
+if [ "${HEADROOM_MB:-9999}" -lt "${DEV_AI_MIN_HEADROOM_MB:-4000}" ] && command -v ddev >/dev/null; then
     ddev list -j 2>/dev/null | python3 -c '
 import json, sys
 for p in json.load(sys.stdin).get("raw") or []:
