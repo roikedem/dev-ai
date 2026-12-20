@@ -139,6 +139,28 @@ for l in json.load(sys.stdin): print(l.get("object",{}).get("url"))'
     KEY="${2:?Usage: jira.sh attach <KEY> <FILE>}"
     FILE="${3:?Usage: jira.sh attach <KEY> <FILE>}"
     [ -f "$FILE" ] || { echo "jira.sh: no such file $FILE" >&2; exit 1; }
+    # Shrink images before upload. 20.12.2026: the Jira free plan's 500 MB
+    # attachment limit was full (689 MB, mostly full-size agent proof PNGs)
+    # and nobody could upload. Same filename and format, so `!after.png!`
+    # references in comments still work: max 1400 px wide, PNG cut to 256
+    # colours, JPEG at quality 80. On any failure the original is sent.
+    case "${FILE,,}" in
+      *.png|*.jpg|*.jpeg)
+        SMALL="$(mktemp -d)/$(basename "$FILE")"
+        if python3 - "$FILE" "$SMALL" <<'PY' 2>/dev/null; then FILE="$SMALL"; fi
+import sys
+from PIL import Image
+src, dst = sys.argv[1], sys.argv[2]
+im = Image.open(src)
+if im.width > 1400:
+    im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
+if dst.lower().endswith(".png"):
+    im.convert("RGB").quantize(colors=256).save(dst, optimize=True)
+else:
+    im.convert("RGB").save(dst, quality=80, optimize=True)
+PY
+        ;;
+    esac
     curl -sf "${AUTH[@]}" -X POST -H "X-Atlassian-Token: no-check" \
       -F "file=@$FILE" "$BASE/issue/$KEY/attachments" >/dev/null
     echo "jira.sh: attached $(basename "$FILE") to $KEY"
