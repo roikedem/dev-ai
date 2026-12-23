@@ -24,7 +24,7 @@ Resolved issues drop out of state silently.
 
 Run from cron (e.g. every 15 min). --dry-run prints instead of logging/writing state.
 """
-import json, os, sys, subprocess, urllib.parse, urllib.request, base64
+import json, os, re, sys, subprocess, urllib.parse, urllib.request, base64
 from datetime import datetime, timezone
 
 # --- thresholds -------------------------------------------------------------
@@ -156,6 +156,11 @@ def adf_text(node):
     return node if isinstance(node, str) else ""
 
 
+# "Team Manager:" and "Team Manager (23.12 13:05):" both — the dated form slipped
+# past a literal prefix test and re-alerted FT-15 on the TM's own note (23.12.2026).
+TM_NOTE = re.compile(r"\s*Team Manager\s*(\([^)]*\))?\s*:")
+
+
 def find_blocked():
     """Agent tickets waiting on someone: labelled `blocked` (PROCESS-TASK 3b), or —
     for an agent that forgot the label — whose newest comment is the agent's own,
@@ -177,7 +182,7 @@ def find_blocked():
             # The TM posts as the same account; its triage note must not count as a
             # new block, or every handled ticket re-alerts BLOCKED_MIN later (PAN-281).
             comments = [c for c in comments
-                        if not adf_text(c.get("body")).lstrip().startswith("Team Manager:")]
+                        if not TM_NOTE.match(adf_text(c.get("body")))]
             last = comments[-1] if comments else None
             labelled = "blocked" in (f.get("labels") or [])
             asked = (last and last["author"]["accountId"] == self_id
