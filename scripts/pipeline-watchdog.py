@@ -158,7 +158,9 @@ def adf_text(node):
 
 # "Team Manager:" and "Team Manager (23.12 13:05):" both — the dated form slipped
 # past a literal prefix test and re-alerted FT-15 on the TM's own note (23.12.2026).
-TM_NOTE = re.compile(r"\s*Team Manager\s*(\([^)]*\))?\s*:")
+# A dated note ("Team Manager 26.12: …") slipped past too and re-alerted TRIP-301
+# (26.12.2026) — accept anything short between the name and the colon.
+TM_NOTE = re.compile(r"\s*Team Manager\b[^:\n]{0,40}:")
 
 
 def find_blocked():
