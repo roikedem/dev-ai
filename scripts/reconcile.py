@@ -130,7 +130,8 @@ def assigned_to_agent(key):
     # watchdog hands it to the Team Manager.
     ctx = Path.home() / "dev-context" / key / "context.txt"
     if ctx.exists() and re.search(r"^##\s*Status:\s*waiting for user", ctx.read_text(),
-                                  re.M | re.I) and not tm_answered(key):
+                                  re.M | re.I) and not tm_answered(key) \
+            and not unblocked_since(key, ctx.stat().st_mtime):
         if not DRY:
             sh(f'bash "{DEV_AI}/scripts/jira.sh" label "{key}" add blocked')
         return False
@@ -153,6 +154,26 @@ def tm_answered(key):
     d = jira_get(f"issue/{key}/comment?orderBy=-created&maxResults=1")
     cs = (d or {}).get("comments") or []
     return bool(cs) and "Team Manager:" in json.dumps(cs[0].get("body"))[:400]
+
+
+def unblocked_since(key, ts):
+    """True if someone took the `blocked` label off after the agent wrote its
+    "waiting for user" context (epoch `ts`). That removal is the unblock itself,
+    whatever the comment says: an answer posted without the "Team Manager:"
+    prefix was re-labelled 28 min later and alerted again (FC-31, 28.12.2026).
+    Unknown (API failure) counts as not unblocked, the old behaviour."""
+    d = jira_get(f"issue/{key}/changelog?maxResults=100")
+    for h in reversed((d or {}).get("values") or []):
+        for i in h.get("items") or []:
+            if i.get("field") != "labels":
+                continue
+            was = "blocked" in (i.get("fromString") or "").split()
+            now = "blocked" in (i.get("toString") or "").split()
+            if was != now:
+                # newest change of the label decides: a removal after `ts`
+                return was and _epoch(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2",
+                                             h["created"])) > ts
+    return False
 
 
 ROI_QUEUE = HOME / "projects" / "team" / "agents" / "team-manager" / "roi-queue.json"
