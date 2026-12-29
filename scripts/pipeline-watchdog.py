@@ -278,6 +278,9 @@ def main():
     blocked = find_blocked()
     alert_tm_blocked(blocked, blocked_state)
     live = {"blocked:" + b["key"] for b in blocked}
+    # A ticket waiting on someone is on the blocked track above; reporting it as
+    # "picked up by nobody" every day is false (FT-15, SNP-107: 5 days, 29.12.2026).
+    stuck = [i for i in stuck if "blocked:" + i["key"] not in live]
     blocked_state = {k: v for k, v in blocked_state.items() if k in live}
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
