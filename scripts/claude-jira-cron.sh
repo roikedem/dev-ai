@@ -107,6 +107,29 @@ if [ "$ACTUAL_GH_USER" != "$EXPECTED_GH_USER" ]; then
     exit 0
 fi
 
+# Host-wide memory gate, before popping. 30.12: for-all-projects.sh starts every
+# project in the same second; PAN-347 (DDEV: redis 540 MB + mysqld + web) and
+# TRIP-311 (`next dev` 1.3 GB + Playwright Chrome) began together on the 7 GB
+# box, swap filled, and the dispatcher stalled 12:28-13:47 (OOM kill 13:03).
+# The headroom check below looks at one run alone and both passed it. So a run
+# needs a slot: slot 1 is always available; slot 2 only when memory + swap
+# headroom is above DEV_AI_PARALLEL_HEADROOM_MB. No slot -> leave the task
+# queued and retry next tick. fd 8 is closed for claude so a leftover child
+# cannot hold the slot.
+SLOT_DIR="$HOME/.cache/dev-ai"
+mkdir -p "$SLOT_DIR"
+GATE_HEADROOM_MB=$(awk '/^MemAvailable:|^SwapFree:/ {s+=$2} END {print int(s/1024)}' /proc/meminfo)
+exec 8>"$SLOT_DIR/task-slot-1.lock"
+if ! flock -n 8; then
+    if [ "${GATE_HEADROOM_MB:-0}" -ge "${DEV_AI_PARALLEL_HEADROOM_MB:-6000}" ]; then
+        exec 8>"$SLOT_DIR/task-slot-2.lock"
+        flock -n 8 || { log "waiting — both task slots busy on this host; task left queued"; exit 0; }
+    else
+        log "waiting — another project's run is active and headroom is ${GATE_HEADROOM_MB} MB (< ${DEV_AI_PARALLEL_HEADROOM_MB:-6000}); task left queued"
+        exit 0
+    fi
+fi
+
 # Pop the next task and export its fields as env vars for Claude
 TASK=$("$QUEUE_SH" pop "$REPO_ROOT")
 export TASK_JSON="$TASK"
@@ -182,7 +205,7 @@ DEV_AI_RUN_ID="$RUN_ID" "$CLAUDE" --model sonnet --dangerously-skip-permissions 
     --strict-mcp-config \
     --mcp-config "$DEV_AI_ROOT/config/playwright-mcp.json" \
     -p "Follow the Entry Point section in $DEV_AI_ROOT/PROCESS-TASK.md." \
-    > "$CLAUDE_OUTFILE" 2>&1 &
+    > "$CLAUDE_OUTFILE" 2>&1 8>&- &
 CLAUDE_PID=$!
 
 while kill -0 "$CLAUDE_PID" 2>/dev/null; do
