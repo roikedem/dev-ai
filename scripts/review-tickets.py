@@ -93,8 +93,12 @@ def jira(method, path, body=None, raw=False):
 
 
 def jira_download(url, dest):
-    subprocess.run(["curl", "-sSL", "-u", f"{JIRA_EMAIL}:{JIRA_TOKEN}", "-o", str(dest), url],
-                   check=True, capture_output=True)
+    # no check=True: CalledProcessError prints the whole command, token included
+    # (30.12: a failed download during a host overload wrote it to claude-review.log)
+    r = subprocess.run(["curl", "-sSL", "-u", f"{JIRA_EMAIL}:{JIRA_TOKEN}", "-o", str(dest), url],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"jira download {url} -> curl exit {r.returncode}: {r.stderr.strip()[:200]}")
 
 
 def adf_text(node):
